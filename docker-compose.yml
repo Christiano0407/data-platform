@@ -17,7 +17,7 @@ services:
     networks:
       - data_travel_network
     healthcheck:
-      test: ["CMD-SHELL", "pg-isready -U ${POSTGRES_USER} -D {POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg-isready -U ${POSTGRES_USER} -D ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -56,8 +56,32 @@ services:
       /bin/sh -c "
       sleep 5 &&
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} &&
-      mc mb -p local/$${MINIO_BUCKET} --ignore-existing &&
+      mc mb -p local/${MINIO_BUCKET} --ignore-existing &&
       exit 0;
       "
     networks:
       - data_travel_network
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: data_travel_nginx
+    ports:
+      - "8080:80"
+    networks:
+      - data_travel_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost/nginx-health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  data_travel_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  minio_data:
