@@ -1,104 +1,89 @@
 """
-workers/storage/s3_minio.py
-  - Cliente MinIO para operaciones S3-compatible (upload, download, etc.)
+workers/storage/s3.py
+    - Cliente MinIO/S3 encapsulado | Storage s3 (Objects / dicts) & Docker.
+    - Toda la lógica para DB Storage s3
 """
 
-from typing import BinaryIO, Optional
-from datetime import timedelta
-
+from pathlib import Path
 import boto3
-from botocore.config import Config
+from botocore.config import Config as BotoConfig
 from botocore.exceptions import ClientError
 
 from workers.core.config import get_settings
 from workers.core.logging import get_logger
+from workers.utils.exceptions import StorageError
 
 log = get_logger(__name__)
+_client = None
 
 
-class MinIOClient:
-    """Cliente MinIO/S3 wrapper con operaciones comunes."""
-
-    def __init__(self):
-        settings = get_settings()
-        self.client = boto3.client(
+def get_client():
+    """Cliente boto3 singleton configurado para MinIO."""
+    global _client
+    if _client is None:
+        s = get_settings()
+        _client = boto3.client(
             "s3",
-            endpoint_url=settings.minio_endpoint,
-            aws_access_key_id=settings.minio_access_key,
-            aws_secret_access_key=settings.minio_secret_key,
-            config=Config(signature_version="s3v4"),
+            endpoint_url=s.minio_endpoint,
+            aws_access_key_id=s.minio_access_key,
+            aws_secret_access_key=s.minio_secret_key,
+            config=BotoConfig(
+                signature_version="s3v4",
+                retries={"max_attempts": 3, "mode": "adaptive"},
+            ),
+            region_name="us-east-1",
         )
-        self.buckets = {
-            "raw": settings.minio_bucket_raw,
-            "processed": settings.minio_bucket_processed,
-            "images": settings.minio_bucket_images,
-        }
-        log.info("minio_client_initialized", endpoint=settings.minio_endpoint)
-
-    def upload_file(
-        self,
-        bucket: str,
-        key: str,
-        file_obj: BinaryIO,
-        content_type: str = "application/octet-stream",
-    ) -> bool:
-        """Upload file to MinIO. Returns True if successful."""
-        try:
-            bucket_name = self.buckets.get(bucket, bucket)
-            self.client.upload_fileobj(
-                file_obj,
-                bucket_name,
-                key,
-                ExtraArgs={"ContentType": content_type},
-            )
-            log.info("file_uploaded", bucket=bucket_name, key=key)
-            return True
-        except ClientError as e:
-            log.error("file_upload_failed", bucket=bucket, key=key, error=str(e))
-            return False
-
-    def download_file(self, bucket: str, key: str, file_obj: BinaryIO) -> bool:
-        """Download file from MinIO. Returns True if successful."""
-        try:
-            bucket_name = self.buckets.get(bucket, bucket)
-            self.client.download_fileobj(bucket_name, key, file_obj)
-            log.info("file_downloaded", bucket=bucket_name, key=key)
-            return True
-        except ClientError as e:
-            log.error("file_download_failed", bucket=bucket, key=key, error=str(e))
-            return False
-
-    def file_exists(self, bucket: str, key: str) -> bool:
-        """Check if file exists in bucket."""
-        try:
-            bucket_name = self.buckets.get(bucket, bucket)
-            self.client.head_object(Bucket=bucket_name, Key=key)
-            return True
-        except ClientError:
-            return False
-
-    def list_objects(self, bucket: str, prefix: str = "") -> list[str]:
-        """List objects in bucket with optional prefix."""
-        try:
-            bucket_name = self.buckets.get(bucket, bucket)
-            response = self.client.list_objects_v2(Bucket=bucket_name, Prefix=prefix)
-            return [obj["Key"] for obj in response.get("Contents", [])]
-        except ClientError as e:
-            log.error("list_objects_failed", bucket=bucket, error=str(e))
-            return []
-
-    def delete_object(self, bucket: str, key: str) -> bool:
-        """Delete object from bucket. Returns True if successful."""
-        try:
-            bucket_name = self.buckets.get(bucket, bucket)
-            self.client.delete_object(Bucket=bucket_name, Key=key)
-            log.info("file_deleted", bucket=bucket_name, key=key)
-            return True
-        except ClientError as e:
-            log.error("file_delete_failed", bucket=bucket, key=key, error=str(e))
-            return False
+    return _client
 
 
-def get_minio_client() -> MinIOClient:
-    """Factory function for MinIO client."""
-    return MinIOClient()
+def upload_file(local_path: str | Path, bucket: str, s3_key: str) -> str:
+    """
+        Sube un archivo local a S3/MinIO.
+        Retorna la s3_key del objeto subido.
+        Lanza StorageError en caso de fallo.
+    """
+    path = Path(local_path)
+    if not path.exists():
+        raise StorageError(f"Archivo no encontrado: {path}")
+
+    try:
+        get_client().upload_file(str(path), bucket, s3_key)
+        log.info("s3.upload_ok", bucket=bucket, key=s3_key, size_bytes=path.stat().st_size)
+        return s3_key
+    except ClientError as exc:
+        error_code = exc.response["Error"]["Code"]
+        raise StorageError(f"Upload fallido [{error_code}]: {bucket}/{s3_key}") from exc
+
+
+def download_file(bucket: str, s3_key: str, local_path: str | Path) -> Path:
+    """Descarga un objeto de S3/MinIO al disco. Retorna el Path local."""
+    path = Path(local_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        get_client().download_file(bucket, s3_key, str(path))
+        log.info("s3.download_ok", bucket=bucket, key=s3_key)
+        return path
+    except ClientError as exc:
+        raise StorageError(f"Download fallido: {bucket}/{s3_key}") from exc
+
+
+def ensure_bucket(bucket: str) -> None:
+    """Crea el bucket si no existe. Idempotente."""
+    client = get_client()
+    try:
+        client.head_bucket(Bucket=bucket)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "404":
+            client.create_bucket(Bucket=bucket)
+            log.info("s3.bucket_created", bucket=bucket)
+        else:
+            raise StorageError(f"Error verificando bucket '{bucket}'") from exc
+
+
+def object_exists(bucket: str, s3_key: str) -> bool:
+    """Retorna True si el objeto existe en S3/MinIO."""
+    try:
+        get_client().head_object(Bucket=bucket, Key=s3_key)
+        return True
+    except ClientError:
+        return False
