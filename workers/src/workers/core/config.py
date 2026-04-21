@@ -30,7 +30,7 @@ class Settings(BaseSettings):
   db_max_overflow: int = 10
   db_echo_sql: bool = False
   # ---- Minio / Storage s3 ----
-  minio_endpoint: str = "http://minio:900"
+  minio_endpoint: str = "http://minio:9000"
   minio_access_key: str = ""
   minio_secret_key: str = ""
   minio_bucket_raw: str = "raw"

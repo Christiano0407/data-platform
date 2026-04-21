@@ -18,13 +18,13 @@ def setup_logging() -> None:
   settings = get_settings()
   level = getattr(logging, settings.log_level, logging.INFO)
 
-  shared_processors: list = {
+  shared_processors: list = [
     structlog.contextvars.merge_contextvars,
     structlog.stdlib.add_log_level,
     structlog.stdlib.add_logger_name,
     structlog.processors.TimeStamper(fmt="iso"),
     structlog.processors.StackInfoRenderer(),
-  }
+  ]
 
   if settings.log_format == "json":
       # Producción: JSON por línea — compatible con cualquier SIEM/log aggregator

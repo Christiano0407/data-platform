@@ -42,11 +42,11 @@ dev = [
 run-pipeline = "workers.pipeline.orchestrator:main"
 
 [build-system]
-requires      = ["hatchling"]
-build-backend = "hatchling.build"
+requires      = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/workers"]
+[tool.setuptools.packages.find]
+where = ["src"]
 
 # ── uv ──────────────────────────────────────────────────────────
 [tool.uv]
