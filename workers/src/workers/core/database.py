@@ -24,25 +24,34 @@ def get_engine() -> Engine:
         settings = get_settings()
         _engine = create_engine(
             settings.db_url,
+            pool_pre_ping = True, # Reconecta si la conexión murió
             pool_size=settings.db_pool_size,
             max_overflow=settings.db_max_overflow,
             echo=settings.db_echo_sql,
-            pool_pre_ping=True,
+            connect_args={
+                "connect_timeout":10,
+                "application_name": "data-travel-db"
+            },
         )
-        log.info("database_engine_created", host=settings.db_host, port=settings.db_port, db=settings.db_name)
+        log.info("database.engine_created", host=settings.db_host, port=settings.db_port, db=settings.db_name)
     return _engine
+
+
+def get_session_factory() -> sessionmaker:
+    return sessionmaker(bind=get_engine(), autocommit=False, autoflush=False)
 
 
 @contextmanager
 def get_session() -> Generator[Session, None, None]:
-    """Context manager for database sessions. Use like:
-    
-    with get_session() as session:
-        session.query(Model).all()
     """
-    engine = get_engine()
-    SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
-    session = SessionLocal()
+      Context manager para sesiones con commit/rollback automático.
+
+      Uso:
+          with get_session() as session:
+              session.execute(text("SELECT 1"))
+    """
+    factory = get_session_factory()
+    session = factory()
     try:
         yield session
         session.commit()
@@ -54,12 +63,14 @@ def get_session() -> Generator[Session, None, None]:
         session.close()
 
 
-def test_connection() -> bool:
-    """Test database connectivity. Returns True if successful."""
+def test_check_connection() -> bool:
+    """
+      - Test database connectivity. Returns True if successful.
+      - Health check de la conexión a la DB. Retorna True si OK
+    """
     try:
-        with get_session() as session:
-            session.execute(text("SELECT 1"))
-        log.info("database_connection_ok")
+        with get_engine().connect() as conn:
+            conn.execute(text("SELECT 1"))
         return True
     except Exception as e:
         log.error("database_connection_failed", error=str(e))
