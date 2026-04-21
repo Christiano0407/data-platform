@@ -1,8 +1,9 @@
 """
 workers/storage/s3.py
     - Cliente MinIO/S3 encapsulado | Storage s3 (Objects / dicts) & Docker.
-    - Toda la lógica para DB Storage s3
-"""
+    - Toda la lógica para DB Storage s3 - MiniO [Usa AWS s3]
+    - Boto 3 & MiniO [AWS s3] - [Boto3 es el SDK (Kit de Desarrollo de Software) oficial de AWS para Python. Permite a los desarrolladores interactuar programáticamente con más de 200 servicios de Amazon Web Services, como Amazon S3,]
+"""  # noqa: E501
 
 from pathlib import Path
 import boto3
