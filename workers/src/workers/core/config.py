@@ -1,6 +1,6 @@
 """
-  - workers/core/config.py
-  - Única fuente de verdad para configuración.
+  workers/core/config.py
+  - Única fuente de verdad para configuración [DB & Storage s3]
   - Todas las variables vienen de .env — nunca hardcodeadas.
 """
 
