@@ -1,4 +1,5 @@
 """
+Process: ETL [Extract - Transform - Load]
 workers/pipeline/workers/w1_ingest.py
   Worker 1 — Ingesta
 
@@ -10,3 +11,18 @@ workers/pipeline/workers/w1_ingest.py
 
     No transforma ni valida tipos — eso es W2.
 """
+
+from __future__ import annotations
+from pathlib import Path
+from sqlalchemy.orm import Session
+from workers.core.config import get_settings
+from workers.core.logging import get_logger
+from workers.storage import s3_minio
+from workers.storage.repositories import PipelineRunRepository, StagingProducts
+from workers.utils.constants import EXPECTED_CSV_COLUMNS
+from workers.utils.exceptions import IngestionError
+from workers.utils.helpers import format_s3_key
+
+import pathlib as pd
+
+logger = get_logger(__name__)
