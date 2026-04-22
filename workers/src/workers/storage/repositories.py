@@ -168,3 +168,128 @@ class StagingProducts:
             { "batch_id": batch_id }
         )
         return [dict(row._mapping) for row in result]
+    
+
+ 
+# ── Catalog Repository ────────────────────────────────────────
+
+class CatalogRepository: 
+    """
+        - Upserts de categorías, marcas, productos, inventario e imágenes.
+        - Todos los métodos son idempotentes (ON CONFLICT DO UPDATE).
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def update_category(self, name: str) -> int:
+         """Inserta o retorna la categoría existente. Retorna el ID."""
+         result = self._s.execute(
+             text("""
+                INSERT INTO {CATEGORIES_TABLE} (name)
+                  VALUES(:name)
+                  ON CONFLICT (name) DO UPDATE SET name = EXCLUDE.name
+                  RETURN id
+             """),
+             {  "name": name },
+         )
+         return result.scalar_one()
+
+    def update_brand(self, name:str) -> int:
+         """Inserta o retorna la marca existente. Retorna el ID."""
+         result = self._s.execute(
+             text("""
+                INSERT INTO {BRANDS_TABLE} (name)
+                VALUES(:name)
+                ON CONFLICT (name) DO UPDATE SET name = EXCLUDE.name
+                RETURN id
+                """),
+                { "name", name },
+         )
+         return result.scalar_one()
+    
+    def upsert_product(
+        self,
+        row: CleanProductRow,
+        *,
+        category_id: int,
+        brand_id: int | None,
+        batch_id: str,
+        source_file: str,
+    ) -> tuple[str, bool]:
+        """
+        Upsert por SKU. Retorna (product_uuid, was_inserted).
+        was_inserted=True → INSERT, False → UPDATE.
+        """
+        result = self._s.execute(
+            text(f"""
+                INSERT INTO {PRODUCTS_TABLE} (
+                    sku, name, short_description, price_usd,
+                    category_id, brand_id, weight_kg, dimensions_cm,
+                    launch_date, active, avg_rating, num_ratings,
+                    source_file, batch_id
+                ) VALUES (
+                    :sku, :name, :short_desc, :price,
+                    :cat_id, :brand_id, :weight, :dims,
+                    :launch, :active, :avg_rating, :num_ratings,
+                    :src, :batch_id
+                )
+                ON CONFLICT (sku) DO UPDATE SET
+                    name              = EXCLUDED.name,
+                    short_description = EXCLUDED.short_description,
+                    price_usd         = EXCLUDED.price_usd,
+                    category_id       = EXCLUDED.category_id,
+                    brand_id          = EXCLUDED.brand_id,
+                    weight_kg         = EXCLUDED.weight_kg,
+                    dimensions_cm     = EXCLUDED.dimensions_cm,
+                    launch_date       = EXCLUDED.launch_date,
+                    active            = EXCLUDED.active,
+                    avg_rating        = EXCLUDED.avg_rating,
+                    num_ratings       = EXCLUDED.num_ratings,
+                    batch_id          = EXCLUDED.batch_id,
+                    updated_at        = now()
+                RETURNING id, (xmax = 0) AS inserted
+            """),
+            {
+                "sku": row.sku,
+                "name": row.name,
+                "short_desc": row.short_description,
+                "price": row.price_usd,
+                "cat_id": category_id,
+                "brand_id": brand_id,
+                "weight": row.weight_kg,
+                "dims": row.dimensions_cm,
+                "launch": row.launch_date,
+                "active": row.active,
+                "avg_rating": row.avg_rating,
+                "num_ratings": row.num_ratings,
+                "src": source_file,
+                "batch_id": batch_id,
+            },
+        )
+        record = result.fetchone()
+        return str(record.id), bool(record.inserted)
+ 
+    def upsert_inventory(self, product_id: str, stock: int) -> None:
+        """Upsert de stock para el almacén principal."""
+        self._s.execute(
+            text(f"""
+                INSERT INTO {INVENTORY_TABLE} (product_id, warehouse_code, stock_available)
+                VALUES (:pid, :wh, :stock)
+                ON CONFLICT (product_id, warehouse_code) DO UPDATE
+                SET stock_available = EXCLUDED.stock_available,
+                    updated_at      = now()
+            """),
+            {"pid": product_id, "wh": DEFAULT_WAREHOUSE_CODE, "stock": stock},
+        )
+ 
+    def upsert_image(self, product_id: str, url: str) -> None:
+        """Inserta imagen principal si no existe ya una."""
+        self._s.execute(
+            text(f"""
+                INSERT INTO {IMAGES_TABLE} (product_id, url, is_primary)
+                VALUES (:pid, :url, TRUE)
+                ON CONFLICT DO NOTHING
+            """),
+            {"pid": product_id, "url": url},
+        )
