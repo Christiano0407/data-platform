@@ -4,8 +4,10 @@
   - Todas las variables vienen de .env — nunca hardcodeadas.
 """
 
+from __future__ import annotations
+import warnings
+from pathlib import Path
 from functools import lru_cache
-
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -38,6 +40,12 @@ class Settings(BaseSettings):
   minio_bucket_raw: str = "raw"
   minio_bucket_processed: str = "processed"
   minio_bucket_images: str = "images"
+  ### === ---- ENV + Path CSV
+  # Fuente de datos del CSV
+    # data_source=local  -> archivo en LOCAL_DATA_PATH (tu computadora)
+    # data_source=s3     -> archivo ya en MinIO (futuro)
+  data_source: str = "local"
+  local_data_path: str = ""
   # === ---- Pipeline ---- ===
   pipeline_batch_size: int = 500 # rows for insert batch
   pipeline_csv_encoding: str = "utf-8-sig"
@@ -56,6 +64,23 @@ class Settings(BaseSettings):
   @property
   def is_production(self) -> bool:
     return self.environment == "production"
+
+  # === Resolve CSV Path === #
+  @property
+  def resolved_csv_path(self) -> Path | None:
+    """
+        Retorna el Path al CSV cuando data_source=local.
+        None cuando data_source=s3 (el CSV ya esta en MinIO).
+
+        Orden de prioridad en el orchestrator:
+          1. Argumento explicito CLI       uv run scripts/run_pipeline.py <path>
+          2. LOCAL_DATA_PATH del .env      este property (fallback)
+        """
+    if self.data_source != "local":
+      return None
+    if not self.local_data_path:
+      return None
+    return Path(self.local_data_path)
 
   ## ---- === Validators | Life Environment Circle Software === ---- ##
   @field_validator("environment")
