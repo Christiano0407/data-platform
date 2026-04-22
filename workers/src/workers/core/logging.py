@@ -8,8 +8,10 @@ workers/core/logging.py
   - En producción: JSON puro para ingestión por Datadog / CloudWatch.
 """
 
-import logging 
+import logging
+
 import structlog
+
 from workers.core.config import get_settings
 
 

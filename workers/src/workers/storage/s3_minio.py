@@ -6,6 +6,7 @@ workers/storage/s3.py
 """  # noqa: E501
 
 from pathlib import Path
+
 import boto3
 from botocore.config import Config as BotoConfig
 from botocore.exceptions import ClientError

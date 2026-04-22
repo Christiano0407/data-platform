@@ -1,14 +1,14 @@
 """
 workers/utils/helpers.py
-  - Funciones utilitarias "extra" (complementar procesos) puras (sin efectos secundarios, sin dependencias externas).
+  - Funciones utilitarias puras (sin efectos secundarios, sin dependencias externas).
   - Fáciles de testear unitariamente.
 """
 
 import re
-from datetime import date, timezone, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
- 
- 
+
+
 def parse_bool(value: str | None) -> bool | None:
     """Convierte strings comunes de booleano a bool. Retorna None si ambiguo."""
     if value is None:
@@ -19,8 +19,8 @@ def parse_bool(value: str | None) -> bool | None:
     if normalized in {"FALSE", "0", "NO", "N"}:
         return False
     return None
- 
- 
+
+
 def parse_decimal(value: str | None, *, field: str = "") -> Decimal | None:
     """
     Convierte string a Decimal. Maneja comas como separador decimal.
@@ -33,8 +33,8 @@ def parse_decimal(value: str | None, *, field: str = "") -> Decimal | None:
         return Decimal(cleaned)
     except InvalidOperation:
         return None
- 
- 
+
+
 def parse_int(value: str | None) -> int | None:
     """Convierte string a int. Retorna None si inválido."""
     if value is None or str(value).strip() == "":
@@ -43,8 +43,8 @@ def parse_int(value: str | None) -> int | None:
         return int(str(value).strip())
     except ValueError:
         return None
- 
- 
+
+
 def parse_date(value: str | None) -> date | None:
     """
     Intenta parsear fecha en múltiples formatos comunes.
@@ -60,16 +60,16 @@ def parse_date(value: str | None) -> date | None:
         except ValueError:
             continue
     return None
- 
- 
+
+
 def normalize_sku(value: str | None) -> str | None:
     """Normaliza SKU: strip + uppercase. Retorna None si vacío."""
     if value is None:
         return None
     result = str(value).strip().upper()
     return result or None
- 
- 
+
+
 def normalize_text(value: str | None, *, max_length: int | None = None) -> str | None:
     """Strip de espacios. Opcionalmente trunca al max_length."""
     if value is None:
@@ -80,21 +80,21 @@ def normalize_text(value: str | None, *, max_length: int | None = None) -> str |
     if max_length is not None:
         result = result[:max_length]
     return result
- 
- 
+
+
 def slugify(text: str) -> str:
     """Genera un slug URL-friendly a partir de un texto."""
     text = text.lower().strip()
     text = re.sub(r"[^\w\s-]", "", text)
     text = re.sub(r"[\s_-]+", "-", text)
     return re.sub(r"^-+|-+$", "", text)
- 
- 
+
+
 def now_utc() -> datetime:
     """Retorna el momento actual en UTC (timezone-aware)."""
-    return datetime.now(timezone.utc)
- 
- 
+    return datetime.now(UTC)
+
+
 def format_s3_key(prefix: str, filename: str, *, ts: datetime | None = None) -> str:
     """
     Genera una clave S3 con timestamp para evitar colisiones.

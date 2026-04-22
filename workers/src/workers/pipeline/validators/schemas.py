@@ -1,40 +1,39 @@
 """
 workers/pipeline/validators/schemas.py
-  - Pydantic v2 models para validar cada fila del CSV. | Tipar los datos
+  - Pydantic v2 models para validar cada fila del CSV.
   - RawProductRow  → datos tal como llegan del CSV (todo strings)
   - CleanProductRow → datos después de validación y casteo
-  - Usar Expresiones regulares (ReGex)
-  - Tipar datos, usando Workers (funciones)
-  - SKU (Product unique)
 """
 
-from datetime import date 
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal
 from typing import Annotated
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-
+from workers.utils.constants import DIMENSIONS_PATTERN, SKU_PATTERN
 from workers.utils.helpers import (
-  parse_bool,
-  parse_date,
-  parse_decimal,
-  parse_int,
-  normalize_sku,
-  normalize_text,
+    normalize_sku,
+    normalize_text,
+    parse_bool,
+    parse_date,
+    parse_decimal,
+    parse_int,
 )
 
-from workers.utils.constants import SKU_PATTERN, DIMENSIONS_PATTERN 
-import re
 
-
-## ---- Tipando con Pydantic 
+## ---- Tipando con Pydantic
 class RawProductRow(BaseModel):
     """
     Schema de entrada: todo campo es str | None porque viene de un CSV.
     Pydantic NO intenta castear — solo mapea columnas a campos.
     """
- 
+
     model_config = {"str_strip_whitespace": True}
- 
+
     id_producto: str | None = None
     nombre_producto: str | None = None
     descripcion_corta: str | None = None
@@ -92,13 +91,13 @@ class CleanProductRow(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def validate_rating_consistency(self) -> "CleanProductRow":
+    def validate_rating_consistency(self) -> CleanProductRow:
         if self.avg_rating is not None and self.num_ratings == 0:
             self.num_ratings = 1  # si hay rating debe haber al menos 1 valoración
         return self
 
     @classmethod
-    def from_raw(cls, raw: RawProductRow) -> "CleanProductRow":
+    def from_raw(cls, raw: RawProductRow) -> CleanProductRow:
         """
         Convierte un RawProductRow en CleanProductRow.
         Lanza ValidationError de Pydantic si los datos no son válidos.

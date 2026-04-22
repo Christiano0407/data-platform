@@ -4,10 +4,10 @@ workers/core/database.py
   - Los workers son síncronos (batch) — usar Session normal, no AsyncSession.
 """
 
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator
 
-from sqlalchemy import create_engine, text, Engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from workers.core.config import get_settings
@@ -33,7 +33,12 @@ def get_engine() -> Engine:
                 "application_name": "data-travel-db"
             },
         )
-        log.info("database.engine_created", host=settings.db_host, port=settings.db_port, db=settings.db_name)
+        log.info(
+            "database.engine_created",
+            host=settings.db_host,
+            port=settings.db_port,
+            db=settings.db_name,
+        )
     return _engine
 
 
