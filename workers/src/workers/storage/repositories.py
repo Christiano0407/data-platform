@@ -120,3 +120,51 @@ class PipelineRunRepository:
 
 
 # ── Staging Repository ────────────────────────────────────────
+class StagingProducts:
+    """Escritura y lectura de raw.products_staging"""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+  
+    def build_insert(self, rows: list[dict], batch_id: str) -> int:
+        """
+          Inserta filas en staging. Retorna el número de filas insertadas.
+          Todas las columnas son TEXT — el staging no valida tipos.
+        """
+        if not rows:
+            return 0
+
+        for row in rows:
+            row["batch_id"] = batch_id
+
+        self._s.execute(
+            text(
+              """
+                INSERT INTO {STAGING_TABLE} (
+                    batch_id, id_producto, nombre_producto, descripcion_corta,
+                    precio_usd, categoria, stock_disponible, sku,
+                    fecha_lanzamiento, activo, marca, peso_kg, dimensiones_cm,
+                    valoracion_promedio, num_valoraciones, url_imagen
+                ) VALUES (
+                    :batch_id, :id_producto, :nombre_producto, :descripcion_corta,
+                    :precio_usd, :categoria, :stock_disponible, :sku,
+                    :fecha_lanzamiento, :activo, :marca, :peso_kg, :dimensiones_cm,
+                    :valoracion_promedio, :num_valoraciones, :url_imagen
+                )
+              """
+            ),
+            rows,
+        )
+        return len(rows)
+    
+    def fetcH_by_batch(self, batch_id: str) -> list[dict]:
+        """Lee todas las filas de un batch del staging."""
+        result = self._s.execute(
+            text(
+                """
+                  SELECT * FROM {STAYING_TABLE} WHERE batch_id = :batch_id
+                """
+            ),
+            { "batch_id": batch_id }
+        )
+        return [dict(row._mapping) for row in result]
