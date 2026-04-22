@@ -3,6 +3,7 @@ workers/storage/repositories.py
   - Pattern Repository: toda query SQL vive aquí.
   - Los workers llaman métodos de negocio, nunca escriben SQL directamente.
   - ORM - SQL
+  -  Upsert (Insert OR Update):
 """
 
 from __future__ import annotations
