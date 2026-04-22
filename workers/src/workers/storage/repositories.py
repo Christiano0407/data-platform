@@ -15,6 +15,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from workers.core.logging import get_logger
+from workers.pipeline.validators.schemas import CleanProductRow
+from workers.utils.constants import (
+    DEFAULT_WAREHOUSE_CODE,
+    IMAGES_TABLE,
+    INVENTORY_TABLE,
+    PRODUCTS_TABLE,
+)
 
 log = get_logger(__name__)
 
@@ -168,12 +175,12 @@ class StagingProducts:
             { "batch_id": batch_id }
         )
         return [dict(row._mapping) for row in result]
-    
 
- 
+
+
 # ── Catalog Repository ────────────────────────────────────────
 
-class CatalogRepository: 
+class CatalogRepository:
     """
         - Upserts de categorías, marcas, productos, inventario e imágenes.
         - Todos los métodos son idempotentes (ON CONFLICT DO UPDATE).
@@ -207,7 +214,7 @@ class CatalogRepository:
                 { "name", name },
          )
          return result.scalar_one()
-    
+
     def upsert_product(
         self,
         row: CleanProductRow,
@@ -269,7 +276,7 @@ class CatalogRepository:
         )
         record = result.fetchone()
         return str(record.id), bool(record.inserted)
- 
+
     def upsert_inventory(self, product_id: str, stock: int) -> None:
         """Upsert de stock para el almacén principal."""
         self._s.execute(
@@ -282,7 +289,7 @@ class CatalogRepository:
             """),
             {"pid": product_id, "wh": DEFAULT_WAREHOUSE_CODE, "stock": stock},
         )
- 
+
     def upsert_image(self, product_id: str, url: str) -> None:
         """Inserta imagen principal si no existe ya una."""
         self._s.execute(
