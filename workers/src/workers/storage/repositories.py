@@ -125,7 +125,7 @@ class StagingProducts:
 
     def __init__(self, session: Session) -> None:
         self._s = session
-  
+
     def build_insert(self, rows: list[dict], batch_id: str) -> int:
         """
           Inserta filas en staging. Retorna el número de filas insertadas.
@@ -156,7 +156,7 @@ class StagingProducts:
             rows,
         )
         return len(rows)
-    
+
     def fetcH_by_batch(self, batch_id: str) -> list[dict]:
         """Lee todas las filas de un batch del staging."""
         result = self._s.execute(
