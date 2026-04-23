@@ -24,4 +24,4 @@ from sqlalchemy.orm import Session
 from workers.core.logging import get_logger
 from workers.pipeline.validators.rules import run_all_rules
 from workers.pipeline.validators.schemas import CleanProductRow, RawProductRow
-from workers.storage.repositories import PipelineRunRepository, StagingProducts
+from workers.storage.repositories import PipelineRunRepository, StagingProducts, CatalogRepository
