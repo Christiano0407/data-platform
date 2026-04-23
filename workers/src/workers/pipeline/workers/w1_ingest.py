@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from workers.core.config import get_settings
 from workers.core.logging import get_logger
 from workers.storage import s3_minio
-from workers.storage.repositories import PipelineRunRepository, StagingProducts
+from workers.storage.repositories import PipelineRunRepository, StagingProducts, CatalogRepository
 from workers.utils.constants import EXPECTED_CSV_COLUMNS
 from workers.utils.exceptions import IngestionError
 from workers.utils.helpers import format_s3_key
@@ -111,6 +111,9 @@ def run(csv_path: str | Path | None , session: Session) -> tuple(str, str):
       f"Columnas encontradas: {sorted(df.columns.tolist())}"
     )
 
+  rows_read = len(df)
+  logger.info("w1.csv_loaded", rows=rows_read, columns=len(df.columns))
+
    # 4. Subir archivo original a MinIO (raw bucket)
     #    s3_object_key = "products/20240115_143022_data_api_v1.csv"
     #    El bucket (ej: "raw") y la key son argumentos separados de boto3
@@ -123,5 +126,22 @@ def run(csv_path: str | Path | None , session: Session) -> tuple(str, str):
     raise IngestionError(f"Error Subiendo a MiniO Storage s3: {exc}") from exc
 
   # 5. Crear registro en audit.pipeline_runs (estado = 'running')
+  run_repo = PipelineRunRepository(session)
+  batch_id = run_repo.create(
+    source_file=s3_object_key,
+    rows_read=rows_read,
+    worker_version=setting.worker_version,
+  )
 
   # 6. Insertar filas en raw.products_staging (todo como TEXT)
+  rows = df.where(df.notna(), other=None).to_dict(orient="records")
+  staging_repo = CatalogRepository(session)
+  staging_repo.bulk_insert(rows, batch_id)
+
+  logger.info(
+    "w1.done",
+    batch_id=batch_id,
+    rows_read=rows_read,
+    s3_key=f"{setting.minio_bucket_raw}/{s3_object_key}"
+  )
+  return batch_id, rows_read
