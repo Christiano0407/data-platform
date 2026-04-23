@@ -74,12 +74,54 @@ def run(csv_path: str | Path | None , session: Session) -> tuple(str, str):
   """
   setting = get_settings()
 
+  # 1. Resolver path (CLI arg > .env > error)
   path = resolve_source_path(csv_path)
-  
+
   if not path.exists():
     raise IngestionError(
       f"CSV no encontrado: {path} \n"
       f" Verifica LOCAL_DATA_PATH en tu .env o la ruta pasada en el CLI"
     )
-  
+
   logger.info("w1.start", file=str(path), size_kb=round(path.stat().st_size / 1024, 1))
+
+  # 2. Leer CSV (todo como string -- no castear aqui)
+  try:
+    df = pd.read_csv(
+      path,
+      dtype=str,
+      encoding=setting.pipeline_csv_encoding,
+      keep_default_na=False
+    )
+  except Exception as exc:
+    raise IngestionError(f"Error leyendo csv `{path.name}`: {exc} ") from exc
+
+  # Normalizar nombres de columnas
+  df.columns = (
+        df.columns.str.strip()
+        .str.lower()
+        .str.replace(" ", "_", regex=False)
+    )
+
+  # 3. Validar columnas esperadas
+  missing = EXPECTED_CSV_COLUMNS - set(df.columns)
+  if missing:
+    raise IngestionError(
+      f"Columnas faltantes en `{path.name}`: {sorted(missing)} \n"
+      f"Columnas encontradas: {sorted(df.columns.tolist())}"
+    )
+
+   # 4. Subir archivo original a MinIO (raw bucket)
+    #    s3_object_key = "products/20240115_143022_data_api_v1.csv"
+    #    El bucket (ej: "raw") y la key son argumentos separados de boto3
+  s3_object_key = format_s3_key("products", path.name)
+
+  try:
+    s3_minio.ensure_bucket(setting.minio_bucket_raw)
+    s3_minio.upload_file(path, setting.minio_bucket_raw, s3_object_key)
+  except Exception as exc:
+    raise IngestionError(f"Error Subiendo a MiniO Storage s3: {exc}") from exc
+
+  # 5. Crear registro en audit.pipeline_runs (estado = 'running')
+
+  # 6. Insertar filas en raw.products_staging (todo como TEXT)
