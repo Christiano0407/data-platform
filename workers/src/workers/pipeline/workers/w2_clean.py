@@ -55,7 +55,7 @@ def run(batch_id: str, session: Session) -> CleanResult:
   raw_rows = staging_repo.fetch_by_batch(batch_id) # ID Unique / UUID
 
   if not raw_rows:
-    log.warnig("w2.empty_staying", batch_id=batch_id)
+    log.warning("w2.empty_staying", batch_id=batch_id)
     return CleanResult(valid=[], reject=[])
 
    # ── 2. Convertir a Polars para procesamiento vectorizado ──
@@ -108,3 +108,16 @@ def run(batch_id: str, session: Session) -> CleanResult:
       continue
 
     valid.append(clean_row)
+
+  pct_valid = round(len(valid) / len(raw_rows) * 100, 1) if raw_rows else 0
+
+  log.info(
+    "w2.done",
+    batch_id = batch_id,
+    total=len(raw_rows),
+    valid=len(valid),
+    rejected=len(rejected),
+    pct_valid=pct_valid,
+  )
+
+  return CleanResult(valid=valid, reject=rejected)
