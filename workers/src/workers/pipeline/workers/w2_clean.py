@@ -1,6 +1,6 @@
 """
 workers/pipeline/workers/w2_clean.py
-Worker 2 — Limpieza y Normalización
+Worker 2 — Limpieza y Normalización | Validación de datos & tipos
 
   Responsabilidades:
     1. Leer filas de raw.products_staging para el batch_id dado
