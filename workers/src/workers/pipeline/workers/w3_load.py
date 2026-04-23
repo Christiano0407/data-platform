@@ -104,4 +104,42 @@ def run(
     )
 
   # ── 2. Exportar a MinIO/processed/ como Parquet ───────────
+  _export_parquet(valid_rows, batch_id)
 
+  return LoadResult(rows_inserted=rows_inserted, rows_updated=rows_update)
+
+
+def _export_parquet(rows: list[CleanProductRow], batch_id: str) -> None:
+  """
+    - Serializa las filas válidas a Parquet y las sube a MinIO processed bucket.
+    - El Parquet es el formato de salida para Databricks/analítica posterior.
+  """
+  settings = get_settings()
+
+  # Convertir a dict para Polars (Pydantic → dict → Polars DataFrame)
+  data = [r.model_dump() for r in rows]
+  df = pl.DataFrame(data)
+
+  # Polars no serializa Decimal directamente — convertir a float
+  for col in df.columns:
+    if df[col].dtype == pl.Decimal:
+      df = df.with_columns(pl.col(col).cast(pl.Float64))
+
+  s3_key = format_s3_key("products", f"{batch_id.parquet}")
+
+  with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
+    tmp_path = Path(tmp.name)
+
+  try:
+    df.write_parquet(tmp_path, compression="zstd")
+    s3_minio.ensure_bucket(settings.minio_bucket_processed)
+    s3_minio.upload_file(tmp_path, settings.minio_bucket_processed, s3_key)
+    log.info(
+      "w3.parquet_exported",
+      bucket=settings.minio_bucket_processed,
+      key=s3_key,
+      rows=len(rows),
+      size_bytes=tmp_path.stat().st_size,
+    )
+  finally:
+    tmp_path.unlink(missing_ok=True)
