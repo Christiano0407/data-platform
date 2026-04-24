@@ -7,7 +7,7 @@
 # ── Stage 1: uv binary ───────────────────────────────────────
 # Copiamos solo el binario de uv desde su imagen oficial.
 # Esto es más limpio que "pip install uv" y no contamina el entorno base.
-FROM ghcr.io/astral-sh/uv:0.4 AS uv-bin
+FROM ghcr.io/astral-sh/uv:latest AS uv-bin
 
 # ── Stage 2: Builder — instalar dependencias ─────────────────
 FROM python:3.12-slim AS builder
