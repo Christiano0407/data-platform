@@ -449,14 +449,14 @@ docker exec data_travel_minio mc mb local/images
 # POSTGRESQL - Base de Datos
 # ============================================================
 POSTGRES_USER=travel
-POSTGRES_PASSWORD=travel_dev_password
+POSTGRES_PASSWORD=REPLACE_WITH_SECURE_PASSWORD
 POSTGRES_DB=data-travel-db
 
 # ============================================================
 # MINIO - Storage S3-compatible
 # ============================================================
 MINIO_ROOT_USER=admin
-MINIO_ROOT_PASSWORD=change_me_in_production
+MINIO_ROOT_PASSWORD=REPLACE_WITH_SECURE_PASSWORD
 MINIO_BUCKET=core-storage
 
 # ============================================================
@@ -466,14 +466,14 @@ DB_HOST=postgres
 DB_PORT=5432
 DB_NAME=data-travel-db
 DB_USER=travel
-DB_PASSWORD=travel_dev_password
+DB_PASSWORD=REPLACE_WITH_SECURE_PASSWORD
 
 # ============================================================
 # Workers - MinIO
 # ============================================================
 MINIO_ENDPOINT=http://minio:9000
 MINIO_ACCESS_KEY=admin
-MINIO_SECRET_KEY=change_me_in_production
+MINIO_SECRET_KEY=REPLACE_WITH_SECURE_PASSWORD
 MINIO_BUCKET_RAW=raw
 MINIO_BUCKET_PROCESSED=processed
 MINIO_BUCKET_IMAGES=images
@@ -579,13 +579,13 @@ docker compose exec workers python -c "from workers.storage.s3_minio import get_
 docker exec -it data_travel_postgres psql -U travel -d data-travel-db
 
 # Ver tabla de productos
-docker exec data_travel_postgres psql -U travel -d data-travel-db -c "SELECT * FROM catalog.products;"
+docker exec data_travel_postgres psql -U travel -d data-travel-db -c "SELECT * FROM warehouse.products;"
 
 # Ver historial de ejecuciones
 docker exec data_travel_postgres psql -U travel -d data-travel-db -c "SELECT * FROM audit.pipeline_runs ORDER BY created_at DESC LIMIT 5;"
 
 # Contar registros
-docker exec data_travel_postgres psql -U travel -d data-travel-db -c "SELECT COUNT(*) FROM catalog.products;"
+docker exec data_travel_postgres psql -U travel -d data-travel-db -c "SELECT COUNT(*) FROM warehouse.products;"
 ```
 
 ### MinIO (S3)
