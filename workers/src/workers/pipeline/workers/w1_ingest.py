@@ -51,7 +51,7 @@ def resolve_source_path(csv_path: str | Path | None) -> Path:
     "Pasa el Argumento en la CLI o configuration LOCAL_DATA_PATH en .env"
   )
 
-def run(csv_path: str | Path | None , session: Session) -> tuple(str, str):
+def run(csv_path: str | Path | None , session: Session) -> tuple[str, int]:
   """
     Ejecuta W1 completo.
 

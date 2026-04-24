@@ -26,7 +26,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from workers.core.config import get_settings
-from workers.core.database import test_check_connection, get_session
+from workers.core.database import get_session, test_check_connection
 from workers.core.logging import get_logger, setup_logging
 from workers.pipeline.workers import w1_ingest, w2_clean, w3_load
 from workers.storage.repositories import PipelineRunRepository
@@ -73,11 +73,11 @@ def run_pipeline(csv_path: str | Path | None = None) -> None:
   start_time = time.perf_counter()
   settings = get_settings()
 
-  log.info (
-    "pipeline.start", 
+  log.info(
+    "pipeline.start",
     file=str(csv_path) if csv_path else settings.local_data_path or "env",
     env=settings.environment,
-    version=settings.worker_version, 
+    version=settings.worker_version,
     data_source=settings.data_source,
   )
 

@@ -5,7 +5,7 @@
 """
 
 from __future__ import annotations
-import warnings
+
 from pathlib import Path
 from functools import lru_cache
 from pydantic import field_validator, model_validator
