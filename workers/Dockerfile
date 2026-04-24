@@ -5,8 +5,6 @@
 # ============================================================
 
 # ── Stage 1: uv binary ───────────────────────────────────────
-# Copiamos solo el binario de uv desde su imagen oficial.
-# Esto es más limpio que "pip install uv" y no contamina el entorno base.
 FROM ghcr.io/astral-sh/uv:latest AS uv-bin
 
 # ── Stage 2: Builder — instalar dependencias ─────────────────
@@ -18,36 +16,25 @@ WORKDIR /build
 COPY --from=uv-bin /uv /usr/local/bin/uv
 
 # Instalar dependencias del sistema necesarias para compilar wheels
-# (psycopg2-binary las necesita en algunas plataformas)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# PRIMERO: solo los archivos de dependencias
-# Esto permite que Docker reutilice el caché de esta layer
-# mientras el código fuente no cambie (cambio frecuente ≠ invalidar deps)
-COPY pyproject.toml uv.lock ./
-
-# uv sync con --system instala directamente en el Python del contenedor
-# sin crear un virtualenv interno (.venv/)
-# --frozen garantiza reproducibilidad exacta del uv.lock
-# --no-dev excluye pytest, ruff, mypy — no necesarios en producción
-RUN uv sync \
-    --frozen \
-    --no-dev \
-    --system
-
-# SEGUNDO: copiar el código fuente (se invalida el caché solo si el código cambia)
+# Copiar primero el código fuente (necesario para el build editable)
 COPY src/ ./src/
 
-# Instalar el paquete propio en modo editable en el Python del sistema
-RUN uv pip install --system --no-deps -e .
+# Copiar archivos de dependencias DESPUÉS del código
+COPY pyproject.toml uv.lock ./
+
+# Crear venv y sincronizar dependencias con uv
+RUN uv venv .venv && \
+    uv sync --python .venv/bin/python && \
+    uv pip install --python .venv/bin/python -e .
 
 # ── Stage 3: Runtime ─────────────────────────────────────────
-# Usar la misma base slim limpia — sin las herramientas de build
 FROM python:3.12-slim AS runtime
 
-# Instalar solo libpq (runtime dependency de psycopg2) — sin build tools
+# Instalar solo libpq (runtime dependency de psycopg2)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
@@ -58,21 +45,19 @@ RUN groupadd --gid 1001 worker && \
 
 WORKDIR /app
 
-# Copiar solo lo instalado desde el builder (sin herramientas de build)
-COPY --from=builder --chown=worker:worker /usr/local/lib/python3.12 /usr/local/lib/python3.12
-COPY --from=builder --chown=worker:worker /usr/local/bin /usr/local/bin
-COPY --from=builder --chown=worker:worker /build/src ./src
+# Copiar el venv completo desde el builder
+COPY --from=builder /build/.venv /app/.venv
+
+# Copiar el código fuente
+COPY --from=builder /build/src /app/src
 
 USER worker
 
-# Variables de entorno — el código las lee desde .env o variables del contenedor
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/app/src
+    PYTHONPATH=/app/src \
+    PATH="/app/.venv/bin:$PATH"
 
-# Entry point: usa el script instalado por pyproject.toml [project.scripts]
-# Equivalente a: python -m workers.pipeline.orchestrator
-# Se puede sobreescribir con: docker run ... python scripts/seed_minio.py
 CMD ["run-pipeline"]
 
 # ── Metadata OCI ─────────────────────────────────────────────
