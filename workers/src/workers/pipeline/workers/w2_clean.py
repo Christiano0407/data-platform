@@ -74,7 +74,10 @@ def run(batch_id: str, session: Session) -> CleanResult:
   rejected: list[dict] = []
   run_repo = PipelineRunRepository(session)
 
-  for row_dict in df.to_dict():
+  # Convertir Polars DataFrame a lista de dicts correctamente
+  dict_list = df.to_dicts()
+
+  for row_dict in dict_list:
     raw_data = {
       k: v for k, v in row_dict.items() if k not in ("id", "batch_id", "loaded_at")
     }

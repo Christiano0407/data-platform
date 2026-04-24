@@ -22,6 +22,7 @@ from workers.utils.constants import (
     IMAGES_TABLE,
     INVENTORY_TABLE,
     PRODUCTS_TABLE,
+    STAGING_TABLE,
 )
 
 log = get_logger(__name__)
@@ -189,6 +190,45 @@ class CatalogRepository:
 
     def __init__(self, session: Session) -> None:
         self._s = session
+
+    def bulk_insert(self, rows: list[dict], batch_id: str) -> int:
+        """
+        Inserta filas en raw.products_staging (staging table).
+        Recibe rows como dict con keys = nombres de columnas.
+        """
+        if not rows:
+            return 0
+        
+        columns = list(rows[0].keys())
+        col_names = ", ".join(columns)
+        placeholders = ", ".join([f":{col}" for col in columns])
+        
+        for row in rows:
+            row["batch_id"] = batch_id
+        
+        col_names += ", batch_id"
+        placeholders += ", :batch_id"
+        
+        self._s.execute(
+            text(f"""
+                INSERT INTO {STAGING_TABLE} ({col_names})
+                VALUES ({placeholders})
+            """),
+            rows
+        )
+        self._s.commit()
+        return len(rows)
+
+    def fetch_by_batch(self, batch_id: str) -> list[dict]:
+        """Lee todas las filas de staging para un batch_id."""
+        result = self._s.execute(
+            text(f"""
+                SELECT * FROM {STAGING_TABLE}
+                WHERE batch_id = :batch_id
+            """),
+            {"batch_id": batch_id}
+        )
+        return [dict(row._mapping) for row in result]
 
     def update_category(self, name: str) -> int:
          """Inserta o retorna la categoría existente. Retorna el ID."""
