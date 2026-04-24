@@ -17,7 +17,7 @@ services:
     networks:
       - data_travel_network
     healthcheck:
-      test: ["CMD-SHELL", "pg-isready -U ${POSTGRES_USER} -D ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -57,6 +57,9 @@ services:
       sleep 5 &&
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} &&
       mc mb -p local/$${MINIO_BUCKET} --ignore-existing &&
+      mc mb -p local/raw --ignore-existing &&
+      mc mb -p local/processed --ignore-existing &&
+      mc mb -p local/images --ignore-existing &&
       exit 0;
       "
     networks:
@@ -94,11 +97,15 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      LOCAL_DATA_PATH: /app/data/data_api_product_v1.csv
+      LOG_FORMAT: console
     volumes:
       - ./db/data:/app/data
     networks:
       - data_travel_network
-    command: ["uv", "run", "run-pipeline"]
+    command: ["python", "-m", "workers.pipeline.orchestrator"]
 
 networks:
   data_travel_network:

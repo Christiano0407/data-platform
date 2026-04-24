@@ -23,7 +23,7 @@ from workers.utils.constants import EXPECTED_CSV_COLUMNS
 from workers.utils.exceptions import IngestionError
 from workers.utils.helpers import format_s3_key
 
-import pathlib as pd
+import pandas as pd
 
 logger = get_logger(__name__) # - History - Process -
 

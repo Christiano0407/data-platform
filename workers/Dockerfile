@@ -58,7 +58,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
     PATH="/app/.venv/bin:$PATH"
 
-CMD ["run-pipeline"]
+CMD ["python", "-m", "workers.pipeline.orchestrator"]
 
 # ── Metadata OCI ─────────────────────────────────────────────
 LABEL org.opencontainers.image.title="data-platform-workers" \
