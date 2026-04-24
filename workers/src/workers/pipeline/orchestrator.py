@@ -177,3 +177,7 @@ def main() -> None:
     except PipelineError as exc:
         log.error("pipeline.aborted", reason=str(exc))
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
