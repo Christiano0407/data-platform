@@ -88,7 +88,7 @@ def run_pipeline(csv_path: str | Path | None = None) -> None:
   batch_id:str | None = None
 
   with get_session() as session:
-    run_repo = PipelineRunRepository
+    run_repo = PipelineRunRepository(session)
 
     try:
       # W1: Ingesta
@@ -121,10 +121,10 @@ def run_pipeline(csv_path: str | Path | None = None) -> None:
       duration_ms = int((time.perf_counter() - start_time) * 1000)
 
       run_repo.complete(
-        batch_id,
+        run_id=batch_id,
         rows_inserted=load_result.rows_inserted,
-        rows_updated=load_result.rows_update,
-        rows_rejected=len(clean_result.rejected),
+        rows_update=load_result.rows_update,
+        rows_rejected=len(clean_result.reject),
         duration_ms= duration_ms
       )
 
@@ -134,8 +134,8 @@ def run_pipeline(csv_path: str | Path | None = None) -> None:
         duration_ms=duration_ms,
         rows_read=rows_read,
         rows_inserted=load_result.rows_inserted,
-        rows_updated=load_result.rows_updated,
-        rows_rejected=len(clean_result.rejected),
+        rows_updated=load_result.rows_update,
+        rows_rejected=len(clean_result.reject),
       )
 
     except Exception as exc:
@@ -148,7 +148,7 @@ def run_pipeline(csv_path: str | Path | None = None) -> None:
         )
         if batch_id:
             try:
-                run_repo.fail(batch_id, error_message=str(exc))
+                run_repo.fail(run_id=batch_id, error_message=str(exc))
             except Exception:
                 pass
         if not isinstance(exc, PipelineError):

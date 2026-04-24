@@ -106,7 +106,7 @@ def run(
   # ── 2. Exportar a MinIO/processed/ como Parquet ───────────
   _export_parquet(valid_rows, batch_id)
 
-  return LoadResult(rows_inserted=rows_inserted, rows_updated=rows_update)
+  return LoadResult(rows_inserted=rows_inserted, rows_update=rows_update)
 
 
 def _export_parquet(rows: list[CleanProductRow], batch_id: str) -> None:
@@ -125,7 +125,7 @@ def _export_parquet(rows: list[CleanProductRow], batch_id: str) -> None:
     if df[col].dtype == pl.Decimal:
       df = df.with_columns(pl.col(col).cast(pl.Float64))
 
-  s3_key = format_s3_key("products", f"{batch_id.parquet}")
+  s3_key = format_s3_key("products", f"{batch_id}.parquet")
 
   with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
     tmp_path = Path(tmp.name)

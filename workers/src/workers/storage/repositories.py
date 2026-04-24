@@ -23,6 +23,8 @@ from workers.utils.constants import (
     INVENTORY_TABLE,
     PRODUCTS_TABLE,
     STAGING_TABLE,
+    CATEGORIES_TABLE,
+    BRANDS_TABLE,
 )
 
 log = get_logger(__name__)
@@ -66,18 +68,18 @@ class PipelineRunRepository:
         run_id: str,
         *,
         rows_inserted: int,
-        rows_updated: int,
+        rows_update: int,
         rows_rejected: int,
         duration_ms: int,
     ) -> None:
-        """Marca el run como exitoso con métricas finales."""
+        """Marca el run como exitoso con metricas finales."""
         self._s.execute(
             text(
                 """
                 UPDATE audit.pipeline_runs
                 SET status = 'success',
                     rows_inserted = :ins,
-                    rows_updated = :upd,
+                    rows_update = :upd,
                     rows_rejected = :rej,
                     duration_ms = :dur
                 WHERE id = :id
@@ -86,7 +88,7 @@ class PipelineRunRepository:
             {
                 "id": run_id,
                 "ins": rows_inserted,
-                "upd": rows_updated,
+                "upd": rows_update,
                 "rej": rows_rejected,
                 "dur": duration_ms,
             },
@@ -231,30 +233,30 @@ class CatalogRepository:
         return [dict(row._mapping) for row in result]
 
     def update_category(self, name: str) -> int:
-         """Inserta o retorna la categoría existente. Retorna el ID."""
-         result = self._s.execute(
-             text("""
-                INSERT INTO {CATEGORIES_TABLE} (name)
-                  VALUES(:name)
-                  ON CONFLICT (name) DO UPDATE SET name = EXCLUDE.name
-                  RETURN id
-             """),
-             {  "name": name },
-         )
-         return result.scalar_one()
+        """Inserta o retorna la categoría existente. Retorna el ID."""
+        self._s.execute(
+            text(f"INSERT INTO {CATEGORIES_TABLE} (name) VALUES(:name) ON CONFLICT (name) DO NOTHING"),
+            {"name": name},
+        )
+        self._s.commit()
+        result = self._s.execute(
+            text(f"SELECT id FROM {CATEGORIES_TABLE} WHERE name = :name"),
+            {"name": name}
+        )
+        return result.scalar_one()
 
     def update_brand(self, name:str) -> int:
-         """Inserta o retorna la marca existente. Retorna el ID."""
-         result = self._s.execute(
-             text("""
-                INSERT INTO {BRANDS_TABLE} (name)
-                VALUES(:name)
-                ON CONFLICT (name) DO UPDATE SET name = EXCLUDE.name
-                RETURN id
-                """),
-                { "name", name },
-         )
-         return result.scalar_one()
+        """Inserta o retorna la marca existente. Retorna el ID."""
+        self._s.execute(
+            text(f"INSERT INTO {BRANDS_TABLE} (name) VALUES(:name) ON CONFLICT (name) DO NOTHING"),
+            {"name": name},
+        )
+        self._s.commit()
+        result = self._s.execute(
+            text(f"SELECT id FROM {BRANDS_TABLE} WHERE name = :name"),
+            {"name": name}
+        )
+        return result.scalar_one()
 
     def upsert_product(
         self,
@@ -282,21 +284,8 @@ class CatalogRepository:
                     :launch, :active, :avg_rating, :num_ratings,
                     :src, :batch_id
                 )
-                ON CONFLICT (sku) DO UPDATE SET
-                    name              = EXCLUDED.name,
-                    short_description = EXCLUDED.short_description,
-                    price_usd         = EXCLUDED.price_usd,
-                    category_id       = EXCLUDED.category_id,
-                    brand_id          = EXCLUDED.brand_id,
-                    weight_kg         = EXCLUDED.weight_kg,
-                    dimensions_cm     = EXCLUDED.dimensions_cm,
-                    launch_date       = EXCLUDED.launch_date,
-                    active            = EXCLUDED.active,
-                    avg_rating        = EXCLUDED.avg_rating,
-                    num_ratings       = EXCLUDED.num_ratings,
-                    batch_id          = EXCLUDED.batch_id,
-                    updated_at        = now()
-                RETURNING id, (xmax = 0) AS inserted
+                ON CONFLICT (sku) DO NOTHING
+                RETURNING id
             """),
             {
                 "sku": row.sku,
@@ -316,7 +305,17 @@ class CatalogRepository:
             },
         )
         record = result.fetchone()
-        return str(record.id), bool(record.inserted)
+        if record is None:
+            # Product exists, get ID
+            result = self._s.execute(
+                text(f"SELECT id FROM {PRODUCTS_TABLE} WHERE sku = :sku"),
+                {"sku": row.sku}
+            )
+            record = result.fetchone()
+            was_inserted = False
+        else:
+            was_inserted = True
+        return str(record.id), was_inserted
 
     def upsert_inventory(self, product_id: str, stock: int) -> None:
         """Upsert de stock para el almacén principal."""
@@ -324,9 +323,7 @@ class CatalogRepository:
             text(f"""
                 INSERT INTO {INVENTORY_TABLE} (product_id, warehouse_code, stock_available)
                 VALUES (:pid, :wh, :stock)
-                ON CONFLICT (product_id, warehouse_code) DO UPDATE
-                SET stock_available = EXCLUDED.stock_available,
-                    updated_at      = now()
+                ON CONFLICT (product_id, warehouse_code) DO NOTHING
             """),
             {"pid": product_id, "wh": DEFAULT_WAREHOUSE_CODE, "stock": stock},
         )
