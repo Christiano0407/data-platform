@@ -442,52 +442,6 @@ docker exec data_travel_minio mc mb local/images
 
 ## Variables de Entorno
 
-### Archivo `.env`
-
-```env
-# ============================================================
-# POSTGRESQL - Base de Datos
-# ============================================================
-POSTGRES_USER=travel
-POSTGRES_PASSWORD=REPLACE_WITH_SECURE_PASSWORD
-POSTGRES_DB=data-travel-db
-
-# ============================================================
-# MINIO - Storage S3-compatible
-# ============================================================
-MINIO_ROOT_USER=admin
-MINIO_ROOT_PASSWORD=REPLACE_WITH_SECURE_PASSWORD
-MINIO_BUCKET=core-storage
-
-# ============================================================
-# Workers - Database
-# ============================================================
-DB_HOST=postgres
-DB_PORT=5432
-DB_NAME=data-travel-db
-DB_USER=travel
-DB_PASSWORD=REPLACE_WITH_SECURE_PASSWORD
-
-# ============================================================
-# Workers - MinIO
-# ============================================================
-MINIO_ENDPOINT=http://minio:9000
-MINIO_ACCESS_KEY=admin
-MINIO_SECRET_KEY=REPLACE_WITH_SECURE_PASSWORD
-MINIO_BUCKET_RAW=raw
-MINIO_BUCKET_PROCESSED=processed
-MINIO_BUCKET_IMAGES=images
-
-# ============================================================
-# Pipeline
-# ============================================================
-PIPELINE_BATCH_SIZE=500
-PIPELINE_CSV_ENCODING=utf-8-sig
-DATA_SOURCE=local
-LOCAL_DATA_PATH=/app/data/data_api_product_v1.csv
-LOG_FORMAT=console
-```
-
 ### Variables del docker-compose.yml (workers)
 
 | Variable | Requerido | Descripción |
